@@ -3,7 +3,6 @@ import Landing from './components/Landing';
 import Questionnaire from './components/Questionnaire';
 import Results from './components/Results';
 import WaveField from './components/WaveField';
-import Cursor from './components/Cursor';
 import useBinauralBeat from './hooks/useBinauralBeat';
 import { analyzeProfile } from './api';
 import { calculateBrainwaveProfile, generateRecommendations } from './brainwaveProfile';
@@ -50,6 +49,12 @@ export default function App() {
 
   // The background reacts to what you're doing.
   const waveMode = audio.playing ? 'tone' : sessionActive ? 'focus' : 'idle';
+
+  // A focus session dims the whole page to "night" (see body.is-night in index.css).
+  useEffect(() => {
+    document.body.classList.toggle('is-night', sessionActive);
+    return () => document.body.classList.remove('is-night');
+  }, [sessionActive]);
 
   // Each new screen starts at the top of the page.
   useEffect(() => {
@@ -135,8 +140,6 @@ export default function App() {
       <div className={`app ${sessionActive ? 'is-behind' : ''}`} key={step}>
         {screen}
       </div>
-      <div className="grain" aria-hidden="true" />
-      <Cursor />
     </>
   );
 }
