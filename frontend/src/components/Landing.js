@@ -1,9 +1,8 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { ArrowRight, Headphones } from 'lucide-react';
 import MagneticButton from './MagneticButton';
 import BrandMark from './BrandMark';
 import useReveal from '../hooks/useReveal';
-import useReducedMotion from '../hooks/useReducedMotion';
 
 // The five EEG bands. `cycles` is how many waves we draw across the scope:
 // a picture of "faster" vs "slower", not a real-speed signal (that would flicker).
@@ -27,55 +26,62 @@ function wavePath(cycles) {
   return points.join(' ');
 }
 
-const MARQUEE = [
-  { text: 'Focus', style: '' },
-  { text: 'breathe', style: 'serif' },
-  { text: 'Refocus', style: 'outline' },
-  { text: '8–12 Hz', style: '' },
-  { text: 'drift & return', style: 'serif' },
-  { text: 'Deep work', style: 'outline' },
-];
+// The headline, letter by letter. Each letter's width (and a little of its weight) follows a
+// sine wave, so the words themselves look like a brainwave. Anybody is a variable font with a
+// width axis from 50 to 150.
+const TITLE = ['Find your', 'focus', 'window.'];
 
-function Marquee() {
-  const ref = useRef(null);
-  const reducedMotion = useReducedMotion();
-
-  // Skews the strip slightly in the direction you scroll, then eases back: a sense of speed.
-  useEffect(() => {
-    if (reducedMotion) return undefined;
-    let lastY = window.scrollY;
-    let skew = 0;
-    let frameId;
-    const loop = () => {
-      const y = window.scrollY;
-      const velocity = y - lastY;
-      lastY = y;
-      skew += (Math.max(-12, Math.min(12, velocity * 0.4)) - skew) * 0.1;
-      if (ref.current) ref.current.style.setProperty('--skew', `${skew.toFixed(2)}deg`);
-      frameId = requestAnimationFrame(loop);
-    };
-    frameId = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(frameId);
-  }, [reducedMotion]);
-
-  const group = (hidden) => (
-    <div className="marquee-group" aria-hidden={hidden || undefined}>
-      {MARQUEE.map((item) => (
-        <React.Fragment key={item.text}>
-          <span className={item.style}>{item.text}</span>
-          <BrandMark className="sep" />
-        </React.Fragment>
-      ))}
-    </div>
-  );
-
+function WaveTitle() {
+  let n = 0;
   return (
-    <div className="marquee">
-      <div className="marquee-track" ref={ref}>
-        {group(false)}
-        {group(true)}
-      </div>
-    </div>
+    <h1 className="wave-title" aria-label={TITLE.join(' ')}>
+      {TITLE.map((line) => (
+        <span className="line" aria-hidden="true" key={line}>
+          {[...line].map((ch, i) => {
+            const k = n++;
+            const w = Math.round(100 + Math.sin(k * 0.62) * 42);
+            const wt = Math.round(780 + Math.sin(k * 0.62 + 1.2) * 110);
+            return (
+              <span className="ch" style={{ '--w': w, '--wt': wt, '--i': k }} key={i}>
+                {ch === ' ' ? '\u00a0' : ch}
+              </span>
+            );
+          })}
+        </span>
+      ))}
+    </h1>
+  );
+}
+
+// Two tones, one per ear, and the slow beat the brain hears between them.
+function StereoDiagram() {
+  const W = 520;
+  const row = (y, cycles, amp = 16) => {
+    const pts = [];
+    for (let x = 0; x <= W; x += 2) {
+      pts.push(`${x === 0 ? 'M' : 'L'}${x} ${(y + Math.sin((x / W) * cycles * Math.PI * 2) * amp).toFixed(1)}`);
+    }
+    return pts.join(' ');
+  };
+  const beat = [];
+  for (let x = 0; x <= W; x += 2) {
+    const a = Math.sin((x / W) * 20 * Math.PI * 2) + Math.sin((x / W) * 21 * Math.PI * 2);
+    beat.push(`${x === 0 ? 'M' : 'L'}${x} ${(178 + a * 13).toFixed(1)}`);
+  }
+  const env = [];
+  for (let x = 0; x <= W; x += 4) {
+    env.push(`${x === 0 ? 'M' : 'L'}${x} ${(178 - Math.abs(Math.cos((x / W) * Math.PI)) * 27).toFixed(1)}`);
+  }
+  return (
+    <svg className="stereo" viewBox="0 -6 520 216" role="img" aria-label="A 200 hertz tone in the left ear and a 210 hertz tone in the right ear combine into a slow 10 hertz beat">
+      <text x="0" y="8" fill="#1f4fd8">Left ear · 200 Hz</text>
+      <path d={row(40, 20)} fill="none" stroke="#1f4fd8" strokeWidth="1.6" />
+      <text x="0" y="86" fill="#e2342c">Right ear · 210 Hz</text>
+      <path d={row(118, 21)} fill="none" stroke="#e2342c" strokeWidth="1.6" />
+      <text x="0" y="146" fill="#0f1a21">What you perceive · a 10 Hz beat</text>
+      <path d={beat.join(' ')} fill="none" stroke="#0f1a21" strokeOpacity="0.35" strokeWidth="1.2" />
+      <path d={env.join(' ')} fill="none" stroke="#0f1a21" strokeWidth="2.2" />
+    </svg>
   );
 }
 
@@ -97,17 +103,12 @@ export default function Landing({ onStart, onTestAudio }) {
       </header>
 
       <section className="hero">
+        <div className="epoch" aria-hidden="true" />
         <p className="eyebrow fade-up" style={{ '--delay': '0.1s' }}>
           <span className="dot" />A focus timer built around how you live
         </p>
 
-        <h1 className="display hero-title">
-          <span className="row"><span style={{ '--i': 0 }}>Find</span></span>
-          <span className="row indent">
-            <span style={{ '--i': 1 }}><span className="serif">your</span> focus</span>
-          </span>
-          <span className="row"><span style={{ '--i': 2 }}>window.</span></span>
-        </h1>
+        <WaveTitle />
 
         <div className="hero-bottom">
           <p className="lead fade-up" style={{ '--delay': '0.75s' }}>
@@ -115,10 +116,10 @@ export default function Landing({ onStart, onTestAudio }) {
             holds you to it, and a binaural tone helps you reset when your mind drifts.
           </p>
           <div className="hero-actions fade-up" style={{ '--delay': '0.9s' }}>
-            <MagneticButton className="btn-primary btn-lg" onClick={onStart}>
+            <MagneticButton className="btn-primary btn-lg" onClick={onStart} strength={0.15}>
               Start your analysis <ArrowRight className="arrow" size={20} />
             </MagneticButton>
-            <MagneticButton className="btn-ghost btn-lg" onClick={onTestAudio} strength={0.2}>
+            <MagneticButton className="btn-ghost btn-lg" onClick={onTestAudio} strength={0.12}>
               <Headphones size={20} /> Test audio
             </MagneticButton>
           </div>
@@ -126,19 +127,18 @@ export default function Landing({ onStart, onTestAudio }) {
 
         <div className="hero-meta fade-up" style={{ '--delay': '1.2s' }}>
           <span className="scroll-cue">
-            <span className="bar" /> Scroll
+            <span className="bar" /> Scroll and watch the traces settle
           </span>
           <span className="hide-sm">Rule-based estimate · Not medical advice · Free</span>
         </div>
       </section>
 
-      <Marquee />
 
       <section className="section" aria-labelledby="how-title">
         <div className="section-head">
           <p className="eyebrow reveal">How it works</p>
           <h2 id="how-title" className="h2 reveal" style={{ '--delay': '0.1s' }}>
-            Three steps. <span className="serif">No sign-up.</span>
+            Three steps. No sign-up.
           </h2>
         </div>
         <ol className="steps" style={{ listStyle: 'none' }}>
@@ -160,7 +160,7 @@ export default function Landing({ onStart, onTestAudio }) {
         <div className="section-head">
           <p className="eyebrow reveal">The science, honestly</p>
           <h2 id="bands-title" className="h2 reveal" style={{ '--delay': '0.1s' }}>
-            Your brain hums at <span className="serif">different speeds.</span>
+            Your brain hums at different speeds.
           </h2>
         </div>
 
@@ -186,11 +186,11 @@ export default function Landing({ onStart, onTestAudio }) {
               <svg viewBox="0 0 2000 150" preserveAspectRatio="none" aria-hidden="true">
                 <defs>
                   <linearGradient id="scope-gradient" x1="0" x2="1">
-                    <stop offset="0" stopColor="#a99cff" />
-                    <stop offset="1" stopColor="#ff6a4d" />
+                    <stop offset="0" stopColor="#1f4fd8" />
+                    <stop offset="1" stopColor="#e2342c" />
                   </linearGradient>
                 </defs>
-                <path d={path} fill="none" stroke="url(#scope-gradient)" strokeWidth="3" vectorEffect="non-scaling-stroke" />
+                <path d={path} fill="none" stroke="url(#scope-gradient)" strokeWidth="2.5" vectorEffect="non-scaling-stroke" />
               </svg>
             </div>
             <p className="eyebrow">{band.name} · {band.hz}</p>
@@ -199,17 +199,20 @@ export default function Landing({ onStart, onTestAudio }) {
           </div>
         </div>
 
-        <p className="note reveal">
-          <strong>You can’t hear 10 Hz.</strong> Human hearing starts around 20 Hz. So BrainWave plays 200 Hz in one
-          ear and 210 Hz in the other, and your brain perceives the 10 Hz difference as a slow beat. Research on
-          whether this improves focus is mixed: treat it as a calming cue, not medicine.
-        </p>
+        <div className="note reveal">
+          <p>
+            <strong>You can’t hear 10 Hz.</strong> Human hearing starts around 20 Hz. So BrainWave plays 200 Hz in one
+            ear and 210 Hz in the other, and your brain perceives the 10 Hz difference as a slow beat. Research on
+            whether this improves focus is mixed: treat it as a calming cue, not medicine.
+          </p>
+          <StereoDiagram />
+        </div>
       </section>
 
       <section className="cta">
         <p className="eyebrow reveal">One minute to start</p>
         <h2 className="display cta-title reveal" style={{ '--delay': '0.1s' }}>
-          Ready <span className="serif">when</span>
+          Ready when
           <br />
           you are.
         </h2>

@@ -24,6 +24,68 @@ function Stat({ value, unit, label, delay }) {
   );
 }
 
+// The next two hours on the chart: focus blocks, the short pauses inside them, and the breaks.
+const SPAN = 120;
+function Ribbon({ focus, rest, pauseEvery }) {
+  const blocks = [];
+  const pauses = [];
+  let t = 0;
+  let guard = 0;
+  if (focus > 0) {
+    while (t < SPAN && guard++ < 50) {
+      const f = Math.min(focus, SPAN - t);
+      blocks.push({ kind: 'focus', start: t, len: f });
+      if (pauseEvery > 0 && pauseEvery < focus) {
+        for (let p = t + pauseEvery; p < t + f - 1; p += pauseEvery) pauses.push(p);
+      }
+      t += f;
+      if (t >= SPAN || rest <= 0) break;
+      const r = Math.min(rest, SPAN - t);
+      blocks.push({ kind: 'rest', start: t, len: r });
+      t += r;
+    }
+  }
+  const pct = (m) => `${(m / SPAN) * 100}%`;
+  const focusCount = blocks.filter((b) => b.kind === 'focus').length;
+  return (
+    <figure className="ribbon fade-up" style={{ '--delay': '0.75s' }}>
+      <figcaption className="ribbon-head">
+        <span>Your next two hours</span>
+        <span className="ribbon-key">
+          <span><i style={{ background: 'var(--left)' }} />Focus</span>
+          <span><i style={{ background: 'var(--right)' }} />Break</span>
+          {pauses.length > 0 && <span><i style={{ background: 'var(--ink)', width: 3 }} />Short pause</span>}
+        </span>
+      </figcaption>
+      <div
+        className="ribbon-track"
+        role="img"
+        aria-label={`${focusCount} focus blocks of ${focus} minutes with ${rest}-minute breaks across two hours`}
+      >
+        {blocks.map((b) => (
+          <span
+            key={`${b.kind}-${b.start}`}
+            className={`blk ${b.kind}`}
+            style={{ left: pct(b.start), width: pct(b.len) }}
+          >
+            {b.kind === 'focus' && b.len >= 14 ? `${b.len} min` : ''}
+          </span>
+        ))}
+        {pauses.map((p) => (
+          <span key={p} className="pause" style={{ left: pct(p) }} />
+        ))}
+      </div>
+      <div className="ribbon-scale mono" aria-hidden="true">
+        <span>0</span>
+        <span>30 min</span>
+        <span>1 h</span>
+        <span>1 h 30</span>
+        <span>2 h</span>
+      </div>
+    </figure>
+  );
+}
+
 export default function Results({
   analysis,
   recommendations,
@@ -72,6 +134,12 @@ export default function Results({
             <strong>{analysis.breakInterval} minutes</strong>.
           </p>
 
+          <Ribbon
+            focus={analysis.maxConcentration}
+            rest={analysis.recommendedBreak}
+            pauseEvery={analysis.breakInterval}
+          />
+
           {offline && (
             <div className="banner fade-up" style={{ '--delay': '0.8s' }}>
               <WifiOff size={20} />
@@ -115,8 +183,8 @@ export default function Results({
         <section className="recs" aria-labelledby="recs-title">
           <div>
             <p className="eyebrow reveal">Recommendations</p>
-            <h2 id="recs-title" className="h2 reveal" style={{ '--delay': '0.1s', marginTop: 16 }}>
-              Made from <span className="serif">your answers.</span>
+            <h2 id="recs-title" className="h2 reveal" style={{ '--delay': '0.1s' }}>
+              Made from your answers.
             </h2>
           </div>
           <ul className="rec-list">

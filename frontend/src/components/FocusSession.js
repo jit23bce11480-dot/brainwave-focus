@@ -89,8 +89,7 @@ export default function FocusSession({ analysis, userId, offline, audio, volume,
     <section className="session-launch" aria-labelledby="session-title">
       <p className="eyebrow reveal">Focus session</p>
       <h2 id="session-title" className="h2 reveal" style={{ '--delay': '0.1s' }}>
-        {summary ? 'Nice work.' : 'Ready to focus?'}{' '}
-        <span className="serif">{summary ? 'Go again?' : `${analysis.maxConcentration} minutes.`}</span>
+        {summary ? 'Nice work. Go again?' : `Ready to focus? ${analysis.maxConcentration} minutes.`}
       </h2>
 
       {summary && <SessionSummary summary={summary} />}
